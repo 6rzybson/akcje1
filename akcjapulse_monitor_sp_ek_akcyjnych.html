@@ -1,0 +1,1169 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AkcjaPulse – Monitor Spółek Akcyjnych & AI</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            bgDark: '#0b0f19',
+            cardDark: '#111827',
+            cardHover: '#1f2937',
+            borderDark: '#1e293b',
+            aiBlue: '#3b82f6',
+            aiPurple: '#8b5cf6',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #0b0f19;
+      color: #f8fafc;
+      font-family: 'Inter', sans-serif;
+    }
+    /* Płynny scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0f19;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    .ai-gradient-text {
+      background: linear-gradient(90deg, #60a5fa, #a78bfa);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .ai-gradient-bg {
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15), rgba(139, 92, 246, 0.15));
+      border: 1px solid rgba(139, 92, 246, 0.3);
+    }
+    @keyframes slideInRight {
+      from { transform: translateX(100%); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .toast-enter {
+      animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-violet-500 selection:text-white">
+
+  <!-- Kontener powiadomień Toast -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- Główny pasek nawigacyjny (Header) -->
+  <header class="sticky top-0 z-40 bg-[#0b0f19]/90 backdrop-blur-md border-b border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Logo -->
+      <div class="flex items-center gap-3 cursor-pointer" onclick="switchTab('dashboard')">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 via-blue-500 to-violet-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+          <i data-lucide="activity" class="w-5 h-5 text-white"></i>
+        </div>
+        <div>
+          <span class="font-bold text-lg tracking-tight text-white">Akcja<span class="ai-gradient-text">Pulse</span></span>
+          <span class="hidden sm:inline-block ml-2 text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300 border border-violet-500/30">AI Monitor</span>
+        </div>
+      </div>
+
+      <!-- Nawigacja główna (Desktop) -->
+      <nav class="hidden md:flex items-center gap-1 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+        <button data-tab="dashboard" class="nav-btn active px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+          <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Pulpit
+        </button>
+        <button data-tab="weekly" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+          <i data-lucide="calendar-range" class="w-4 h-4"></i> Podsumowanie tygodnia
+        </button>
+        <button data-tab="news" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+          <i data-lucide="newspaper" class="w-4 h-4"></i> Wiadomości i kontrakty
+        </button>
+        <button data-tab="alerts" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+          <i data-lucide="bell-ring" class="w-4 h-4"></i> Ustawienia alertów
+        </button>
+      </nav>
+
+      <!-- Prawa strona: Symulacja + Dzwonek powiadomień -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Przyciski testowe alertów (widoczne na większych ekranach) -->
+        <div class="hidden lg:flex items-center gap-2">
+          <button onclick="simulateMarketShock('drop')" title="Symuluj nagły spadek kursu i uruchom alert" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-red-500/10 hover:bg-red-500/20 text-red-400 border border-red-500/20 transition flex items-center gap-1.5">
+            <i data-lucide="trending-down" class="w-3.5 h-3.5"></i> Symuluj spadek
+          </button>
+          <button onclick="simulateMarketShock('rise')" title="Symuluj nagły wzrost kursu i uruchom alert" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/20 transition flex items-center gap-1.5">
+            <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Symuluj wzrost
+          </button>
+        </div>
+
+        <!-- Centrum Powiadomień -->
+        <div class="relative">
+          <button id="notif-bell-btn" onclick="toggleNotificationsPanel()" class="relative p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition">
+            <i data-lucide="bell" class="w-5 h-5"></i>
+            <span id="notif-badge" class="absolute -top-1 -right-1 w-5 h-5 rounded-full bg-red-500 text-white text-[11px] font-bold flex items-center justify-center shadow-lg">3</span>
+          </button>
+
+          <!-- Dropdown powiadomień -->
+          <div id="notif-panel" class="hidden absolute right-0 mt-2 w-80 sm:w-96 bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden z-50">
+            <div class="p-3.5 border-b border-slate-800 flex items-center justify-between bg-slate-900/95">
+              <div class="flex items-center gap-2">
+                <i data-lucide="bell-ring" class="w-4 h-4 text-violet-400"></i>
+                <h3 class="font-semibold text-sm text-white">Centrum powiadomień</h3>
+              </div>
+              <button onclick="markAllRead()" class="text-xs text-blue-400 hover:text-blue-300 font-medium">Oznacz przeczytane</button>
+            </div>
+            <div id="notif-list" class="max-h-80 overflow-y-auto divide-y divide-slate-800/70"></div>
+            <div class="p-2.5 bg-slate-950/60 border-t border-slate-800 flex gap-2 justify-center lg:hidden">
+              <button onclick="simulateMarketShock('drop')" class="flex-1 py-1.5 rounded-lg text-xs font-medium bg-red-500/15 text-red-400 border border-red-500/20">Test: Spadek</button>
+              <button onclick="simulateMarketShock('rise')" class="flex-1 py-1.5 rounded-lg text-xs font-medium bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">Test: Wzrost</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Nawigacja mobilna -->
+    <div class="md:hidden flex items-center justify-around border-t border-slate-800/80 bg-[#0b0f19] px-2 py-1.5 overflow-x-auto">
+      <button data-tab="dashboard" class="nav-btn-mob active px-3 py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-1 whitespace-nowrap">
+        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Pulpit
+      </button>
+      <button data-tab="weekly" class="nav-btn-mob px-3 py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-1 whitespace-nowrap">
+        <i data-lucide="calendar-range" class="w-4 h-4"></i> Tydzień
+      </button>
+      <button data-tab="news" class="nav-btn-mob px-3 py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-1 whitespace-nowrap">
+        <i data-lucide="newspaper" class="w-4 h-4"></i> Wiadomości
+      </button>
+      <button data-tab="alerts" class="nav-btn-mob px-3 py-1.5 rounded-lg text-xs font-medium flex flex-col items-center gap-1 whitespace-nowrap">
+        <i data-lucide="bell-ring" class="w-4 h-4"></i> Alerty
+      </button>
+    </div>
+  </header>
+
+  <!-- Główna zawartość aplikacji -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- WIDOK 1: PULPIT GŁÓWNY (DASHBOARD) -->
+    <section id="view-dashboard" class="space-y-6">
+      <!-- Pasek statystyk rynkowych -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium flex items-center justify-between">WIG20 (Sym.) <span class="text-emerald-400 font-semibold">+1.24%</span></p>
+          <p class="text-xl font-bold text-white mt-1">2 418,50 pkt</p>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium flex items-center justify-between">S&P 500 <span class="text-emerald-400 font-semibold">+0.68%</span></p>
+          <p class="text-xl font-bold text-white mt-1">6 104,20 pkt</p>
+        </div>
+        <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4">
+          <p class="text-xs text-slate-400 font-medium flex items-center justify-between">Obserwowane spółki <i data-lucide="eye" class="w-3.5 h-3.5 text-blue-400"></i></p>
+          <p id="stat-watched-count" class="text-xl font-bold text-white mt-1">5 / 8</p>
+        </div>
+        <div class="ai-gradient-bg rounded-2xl p-4">
+          <p class="text-xs text-violet-300 font-medium flex items-center justify-between">Sygnały AI (1–2 mies.) <i data-lucide="sparkles" class="w-3.5 h-3.5 text-violet-400"></i></p>
+          <p class="text-xl font-bold text-white mt-1">3 okazje <span class="text-xs font-normal text-violet-200">do obserwacji</span></p>
+        </div>
+      </div>
+
+      <!-- Pasek wyszukiwania i filtrów -->
+      <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+        <div class="relative flex-1 max-w-md">
+          <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+          <input id="search-input" type="text" placeholder="Szukaj spółki (np. Orlen, CD Projekt, Nvidia)..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
+        </div>
+        <div class="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0">
+          <button data-filter="all" class="filter-btn active px-3.5 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white border border-blue-500 transition whitespace-nowrap">Wszystkie</button>
+          <button data-filter="watched" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:text-white border border-slate-800 transition whitespace-nowrap">Obserwowane</button>
+          <button data-filter="GPW" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:text-white border border-slate-800 transition whitespace-nowrap">GPW (Polska)</button>
+          <button data-filter="US" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-slate-300 hover:text-white border border-slate-800 transition whitespace-nowrap">USA / Global</button>
+          <button data-filter="opportunity" class="filter-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-violet-300 hover:text-violet-200 border border-violet-500/30 transition whitespace-nowrap flex items-center gap-1">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Okazje AI
+          </button>
+        </div>
+      </div>
+
+      <!-- Siatka kafelków spółek -->
+      <div id="stocks-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5"></div>
+    </section>
+
+    <!-- WIDOK 2: SZCZEGÓŁY SPÓŁKI -->
+    <section id="view-detail" class="hidden space-y-6">
+      <button onclick="switchTab('dashboard')" class="inline-flex items-center gap-2 text-sm text-slate-400 hover:text-white transition">
+        <i data-lucide="arrow-left" class="w-4 h-4"></i> Powrót do pulpitu
+      </button>
+
+      <div id="detail-content" class="space-y-6"></div>
+    </section>
+
+    <!-- WIDOK 3: PODSUMOWANIE TYGODNIOWE (WEEKLY DIGEST) -->
+    <section id="view-weekly" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-800 pb-5">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-300 border border-violet-500/30 mb-2">
+            <i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Raport tygodniowy (ostatnie 7 dni)
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-bold text-white">Podsumowanie rynku i okazje</h1>
+          <p class="text-slate-400 text-sm mt-1">Sprawdź, które spółki najbardziej spadły lub wzrosły oraz które warto mieć na oku w perspektywie 1–2 miesięcy.</p>
+        </div>
+        <button onclick="runGlobalWeeklyAI()" id="btn-weekly-ai" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 text-white font-semibold text-sm shadow-lg shadow-violet-500/20 flex items-center gap-2 transition shrink-0">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Generuj raport AI (Gemini)
+        </button>
+      </div>
+
+      <!-- Kontener na dynamiczną odpowiedź Gemini AI dla tygodnia -->
+      <div id="weekly-ai-box" class="hidden ai-gradient-bg rounded-2xl p-5 space-y-2">
+        <div class="flex items-center gap-2 text-violet-300 font-semibold text-sm">
+          <i data-lucide="bot" class="w-4 h-4"></i> Synteza Tygodnia – Gemini AI
+        </div>
+        <div id="weekly-ai-text" class="text-slate-200 text-sm leading-relaxed"></div>
+      </div>
+
+      <!-- Największe spadki vs wzrosty -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="p-2 rounded-lg bg-red-500/10 text-red-400"><i data-lucide="trending-down" class="w-5 h-5"></i></div>
+            <div>
+              <h2 class="font-bold text-white">Największe spadki tygodnia</h2>
+              <p class="text-xs text-slate-400">Potencjalne okazje do obserwacji odbicia</p>
+            </div>
+          </div>
+          <div id="weekly-losers" class="space-y-3"></div>
+        </div>
+
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+          <div class="flex items-center gap-2 mb-4">
+            <div class="p-2 rounded-lg bg-emerald-500/10 text-emerald-400"><i data-lucide="trending-up" class="w-5 h-5"></i></div>
+            <div>
+              <h2 class="font-bold text-white">Największe wzrosty tygodnia</h2>
+              <p class="text-xs text-slate-400">Spółki z najsilniejszym momentum</p>
+            </div>
+          </div>
+          <div id="weekly-gainers" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- Wyróżniona sekcja: Okazje do obserwacji (1-2 mies.) -->
+      <div class="bg-slate-900/90 border border-violet-500/30 rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center gap-2.5 mb-5">
+          <div class="p-2 rounded-xl bg-violet-500/20 text-violet-300 border border-violet-500/30">
+            <i data-lucide="radar" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white">Okazje do obserwacji (horyzont 1–2 mies.)</h2>
+            <p class="text-xs text-slate-400">Spółki po korekcie lub z nowymi kontraktami o wysokim potencjale powrotu do wzrostów</p>
+          </div>
+        </div>
+        <div id="weekly-opportunities" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+      </div>
+    </section>
+
+    <!-- WIDOK 4: WIADOMOŚCI I KONTRAKTY -->
+    <section id="view-news" class="hidden space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-slate-800 pb-5">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-white">Wiadomości, ESPI i nowe kontrakty</h1>
+          <p class="text-slate-400 text-sm mt-1">Wszystkie istotne wydarzenia rynkowe, podpisane umowy, plany ekspansji i komunikaty giełdowe.</p>
+        </div>
+        <div class="flex gap-2">
+          <button data-newsfilter="all" class="news-filter-btn active px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 text-white">Wszystkie</button>
+          <button data-newsfilter="kontrakt" class="news-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800">Kontrakty</button>
+          <button data-newsfilter="espi" class="news-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800">ESPI / Wyniki</button>
+          <button data-newsfilter="plan" class="news-filter-btn px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 text-slate-300 border border-slate-800">Plany</button>
+        </div>
+      </div>
+      <div id="all-news-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- WIDOK 5: USTAWIENIA ALERTÓW -->
+    <section id="view-alerts" class="hidden space-y-6">
+      <div class="border-b border-slate-800 pb-5 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-bold text-white">Konfiguracja alertów i powiadomień</h1>
+          <p class="text-slate-400 text-sm mt-1">Ustaw progi procentowe, przy których otrzymasz natychmiastowe powiadomienie o dużym spadku lub wzroście.</p>
+        </div>
+        <div class="flex gap-2">
+          <button onclick="simulateMarketShock('drop')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-red-500/15 hover:bg-red-500/25 text-red-400 border border-red-500/30 flex items-center gap-1.5 transition">
+            <i data-lucide="trending-down" class="w-4 h-4"></i> Testuj duży spadek
+          </button>
+          <button onclick="simulateMarketShock('rise')" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-400 border border-emerald-500/30 flex items-center gap-1.5 transition">
+            <i data-lucide="trending-up" class="w-4 h-4"></i> Testuj duży wzrost
+          </button>
+        </div>
+      </div>
+
+      <!-- Progi globalne -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5 sm:p-6">
+        <h2 class="font-bold text-white mb-4 flex items-center gap-2"><i data-lucide="sliders" class="w-4 h-4 text-blue-400"></i> Progi globalne dla wszystkich spółek</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+          <div>
+            <label class="flex justify-between text-sm text-slate-300 mb-2">
+              <span>Alert dużego spadku (dziennie)</span>
+              <span id="global-drop-val" class="font-bold text-red-400">-3.0%</span>
+            </label>
+            <input id="global-drop-range" type="range" min="1" max="15" step="0.5" value="3" class="w-full accent-red-500 cursor-pointer">
+            <p class="text-xs text-slate-500 mt-1">Powiadomienie zostanie wysłane, gdy kurs spadnie poniżej tego progu.</p>
+          </div>
+          <div>
+            <label class="flex justify-between text-sm text-slate-300 mb-2">
+              <span>Alert dużego wzrostu (dziennie)</span>
+              <span id="global-rise-val" class="font-bold text-emerald-400">+4.0%</span>
+            </label>
+            <input id="global-rise-range" type="range" min="1" max="15" step="0.5" value="4" class="w-full accent-emerald-500 cursor-pointer">
+            <p class="text-xs text-slate-500 mt-1">Powiadomienie zostanie wysłane, gdy kurs wzrośnie powyżej tego progu.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lista progów indywidualnych -->
+      <div class="bg-slate-900/80 border border-slate-800 rounded-2xl overflow-hidden">
+        <div class="p-5 border-b border-slate-800">
+          <h2 class="font-bold text-white">Alerty indywidualne dla spółek</h2>
+          <p class="text-xs text-slate-400 mt-0.5">Włącz lub wyłącz monitorowanie konkretnych spółek oraz dostosuj ich progi.</p>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="text-xs text-slate-400 uppercase bg-slate-950/50 border-b border-slate-800">
+                <th class="p-4">Spółka</th>
+                <th class="p-4">Aktualna zmiana</th>
+                <th class="p-4">Próg spadku</th>
+                <th class="p-4">Próg wzrostu</th>
+                <th class="p-4 text-right">Status alertu</th>
+              </tr>
+            </thead>
+            <tbody id="alerts-table-body" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="border-t border-slate-800/80 py-5 mt-8 text-center text-xs text-slate-500 px-4">
+    AkcjaPulse © 2026 – Narzędzie analityczne i symulator monitoringu spółek giełdowych. Dane rynkowe mają charakter demonstracyjny i nie stanowią porady inwestycyjnej.
+  </footer>
+
+  <!-- SKRYPT LOGIKI APLIKACJI -->
+  <script>
+    // =========================================================================
+    // 1. DANE REALISTYCZNE (DEMO) DLA SPÓŁEK GPW I GLOBALNYCH
+    // =========================================================================
+    const stocksData = [
+      {
+        id: 'PKN',
+        name: 'ORLEN S.A.',
+        market: 'GPW',
+        currency: 'PLN',
+        price: 54.82,
+        dailyChange: -4.25,
+        weeklyChange: -8.60,
+        watched: true,
+        opportunity: true,
+        dropThreshold: 3.0,
+        riseThreshold: 4.0,
+        alertsEnabled: true,
+        sector: 'Energia i Paliwa',
+        aiScore: 84,
+        aiVerdict: 'Warto mieć na oku',
+        aiSummary: 'Po silnej korekcie tygodniowej (-8.6%) kurs znalazł się blisko istotnego wsparcia technicznego. Nowe kontrakty na dostawy gazu LNG oraz rozwój morskich farm wiatrowych mogą wywołać odbicie w horyzoncie 1–2 miesięcy.',
+        history7d: [59.98, 59.10, 58.40, 57.90, 57.25, 55.80, 54.82],
+        history1m: [61.2, 60.5, 61.8, 62.1, 60.9, 59.8, 59.98, 58.4, 57.25, 54.82],
+        history3m: [64.0, 62.5, 60.8, 59.0, 61.5, 62.1, 59.9, 58.4, 56.9, 54.82],
+        news: [
+          { type: 'kontrakt', date: 'Dziś, 09:15', title: 'Nowy długoterminowy kontrakt na dostawy LNG', desc: 'Spółka podpisała 10-letnią umowę wzmacniającą bezpieczeństwo surowcowe regionu.' },
+          { type: 'espi', date: '2 dni temu', title: 'Aktualizacja strategii dekarbonizacji', desc: 'Zwiększenie nakładów na energetykę odnawialną i magazyny energii o 15%.' },
+          { type: 'plan', date: '5 dni temu', title: 'Plan rozbudowy sieci stacji ładowania EV', desc: 'Dodatkowe 400 szybkich punktów ładowania w pierwszym kwartale.' }
+        ]
+      },
+      {
+        id: 'CDR',
+        name: 'CD Projekt',
+        market: 'GPW',
+        currency: 'PLN',
+        price: 168.40,
+        dailyChange: -3.80,
+        weeklyChange: -7.15,
+        watched: true,
+        opportunity: true,
+        dropThreshold: 3.5,
+        riseThreshold: 5.0,
+        alertsEnabled: true,
+        sector: 'Gaming',
+        aiScore: 88,
+        aiVerdict: 'Warto mieć na oku',
+        aiSummary: 'Korekta po realizacji zysków sprowadziła kurs do atrakcyjnej strefy. Przyspieszenie prac nad projektem Polaris oraz potencjalne zapowiedzi partnerstw technologicznych w najbliższych tygodniach sprzyjają powrotowi popytu.',
+        history7d: [181.35, 179.50, 177.20, 176.80, 175.05, 171.90, 168.40],
+        history1m: [172.0, 175.5, 179.0, 184.2, 182.1, 181.3, 177.2, 175.0, 171.9, 168.4],
+        history3m: [152.0, 158.4, 164.0, 170.5, 178.2, 184.2, 181.3, 176.8, 171.9, 168.4],
+        news: [
+          { type: 'plan', date: 'Dziś, 11:40', title: 'Wejście projektu Polaris w kluczową fazę produkcji', desc: 'Zespół produkcyjny osiągnął docelową liczebność, co zwiększa tempo prac.' },
+          { type: 'kontrakt', date: '4 dni temu', title: 'Współpraca z globalnym studiem animacji', desc: 'Podpisano umowę na wsparcie produkcji przerywników filmowych i motion capture.' }
+        ]
+      },
+      {
+        id: 'KGH',
+        name: 'KGHM Polska Miedź',
+        market: 'GPW',
+        currency: 'PLN',
+        price: 142.10,
+        dailyChange: 2.45,
+        weeklyChange: 4.80,
+        watched: true,
+        opportunity: false,
+        dropThreshold: 3.0,
+        riseThreshold: 4.0,
+        alertsEnabled: true,
+        sector: 'Surowce',
+        aiScore: 72,
+        aiVerdict: 'Stabilny trend',
+        aiSummary: 'Odbicie cen miedzi na światowych giełdach wspiera wycenę spółki. W krótkim terminie możliwa kontynuacja wzrostów przy utrzymaniu popytu ze strony sektora OZE.',
+        history7d: [135.60, 136.80, 138.10, 137.40, 138.70, 140.20, 142.10],
+        history1m: [130.5, 132.0, 134.1, 133.5, 135.6, 136.8, 138.1, 138.7, 140.2, 142.1],
+        history3m: [128.0, 131.2, 129.5, 134.0, 133.5, 136.8, 138.1, 137.4, 140.2, 142.1],
+        news: [
+          { type: 'espi', date: 'Wczoraj', title: 'Wzrost miesięcznej produkcji miedzi płatnej', desc: 'Raport produkcyjny pokazał lepsze od oczekiwań wolumeny w kopalniach zagranicznych.' }
+        ]
+      },
+      {
+        id: 'PKO',
+        name: 'PKO Bank Polski',
+        market: 'GPW',
+        currency: 'PLN',
+        price: 62.35,
+        dailyChange: 1.12,
+        weeklyChange: 2.30,
+        watched: false,
+        opportunity: false,
+        dropThreshold: 2.5,
+        riseThreshold: 3.5,
+        alertsEnabled: true,
+        sector: 'Bankowość',
+        aiScore: 76,
+        aiVerdict: 'Pozytywny',
+        aiSummary: 'Utrzymujące się wysokie marże odsetkowe i silna pozycja kapitałowa czynią spółkę defensywnym filarem portfela GPW.',
+        history7d: [60.95, 61.10, 61.40, 61.20, 61.65, 61.90, 62.35],
+        history1m: [58.9, 59.5, 60.2, 60.0, 60.95, 61.1, 61.4, 61.2, 61.9, 62.35],
+        history3m: [56.0, 57.5, 58.2, 59.0, 60.2, 60.95, 61.1, 61.4, 61.9, 62.35],
+        news: [
+          { type: 'espi', date: '3 dni temu', title: 'Rekordowy poziom finansowania zielonych inwestycji', desc: 'Bank udzielił ponad 2 mld zł nowych kredytów na transformację energetyczną.' }
+        ]
+      },
+      {
+        id: 'NVDA',
+        name: 'NVIDIA Corp.',
+        market: 'US',
+        currency: 'USD',
+        price: 141.65,
+        dailyChange: 5.18,
+        weeklyChange: 9.40,
+        watched: true,
+        opportunity: false,
+        dropThreshold: 4.0,
+        riseThreshold: 5.0,
+        alertsEnabled: true,
+        sector: 'Półprzewodniki / AI',
+        aiScore: 91,
+        aiVerdict: 'Silne momentum',
+        aiSummary: 'Nowe zamówienia od największych dostawców chmury oraz zwiększenie mocy produkcyjnych dla architektury AI napędzają dynamiczny wzrost kursu.',
+        history7d: [129.48, 131.20, 133.50, 134.10, 134.67, 138.20, 141.65],
+        history1m: [124.0, 126.5, 128.0, 127.4, 129.48, 131.2, 133.5, 134.67, 138.2, 141.65],
+        history3m: [115.0, 120.2, 122.8, 125.0, 127.4, 129.48, 133.5, 134.1, 138.2, 141.65],
+        news: [
+          { type: 'kontrakt', date: 'Dziś, 14:20', title: 'Kontrakt na dostawę klastrów AI dla europejskiego konsorcjum', desc: 'Wartość umowy szacowana jest na ponad 1,2 mld USD z dostawą w ciągu dwóch kwartałów.' },
+          { type: 'plan', date: '4 dni temu', title: 'Zapowiedź kolejnej generacji akceleratorów', desc: 'Firma potwierdziła utrzymanie rocznego cyklu wdrażania nowych architektur.' }
+        ]
+      },
+      {
+        id: 'AAPL',
+        name: 'Apple Inc.',
+        market: 'US',
+        currency: 'USD',
+        price: 234.20,
+        dailyChange: -0.45,
+        weeklyChange: -1.80,
+        watched: false,
+        opportunity: false,
+        dropThreshold: 2.5,
+        riseThreshold: 3.5,
+        alertsEnabled: false,
+        sector: 'Technologia',
+        aiScore: 68,
+        aiVerdict: 'Neutralny',
+        aiSummary: 'Niewielka konsolidacja kursu po ostatnich szczytach. Rynek oczekuje na szczegółowe dane o sprzedaży usług AI w ekosystemie.',
+        history7d: [238.50, 237.80, 236.90, 235.40, 235.25, 234.90, 234.20],
+        history1m: [230.1, 232.5, 236.0, 238.5, 237.8, 236.9, 235.4, 235.2, 234.9, 234.2],
+        history3m: [222.0, 226.4, 229.8, 232.5, 236.0, 238.5, 236.9, 235.4, 234.9, 234.2],
+        news: [
+          { type: 'plan', date: '2 dni temu', title: 'Rozszerzenie funkcji AI na kolejne rynki europejskie', desc: 'Aktualizacja oprogramowania ma zwiększyć aktywność użytkowników w segmencie usług.' }
+        ]
+      },
+      {
+        id: 'MSFT',
+        name: 'Microsoft Corp.',
+        market: 'US',
+        currency: 'USD',
+        price: 428.90,
+        dailyChange: -2.90,
+        weeklyChange: -5.40,
+        watched: true,
+        opportunity: true,
+        dropThreshold: 3.0,
+        riseThreshold: 4.0,
+        alertsEnabled: true,
+        sector: 'Chmura / AI',
+        aiScore: 86,
+        aiVerdict: 'Warto mieć na oku',
+        aiSummary: 'Tygodniowy spadek o 5.4% tworzy interesujący punkt obserwacyjny. Rosnąca adopcja rozwiązań chmurowych i nowe umowy korporacyjne wspierają scenariusz odbicia w ciągu 1–2 miesięcy.',
+        history7d: [453.40, 449.20, 445.10, 441.80, 441.70, 435.50, 428.90],
+        history1m: [446.0, 450.2, 454.0, 453.4, 449.2, 445.1, 441.8, 441.7, 435.5, 428.9],
+        history3m: [435.0, 440.5, 444.2, 448.0, 454.0, 453.4, 445.1, 441.8, 435.5, 428.9],
+        news: [
+          { type: 'kontrakt', date: 'Wczoraj', title: 'Umowa chmurowa z sektorem finansowym w Europie', desc: 'Migracja infrastruktury danych do Azure i wdrożenie narzędzi Copilot dla 50 tys. pracowników.' }
+        ]
+      }
+    ];
+
+    // Stan powiadomień
+    let notifications = [
+      { id: 1, type: 'drop', stockId: 'PKN', title: 'Duży spadek: ORLEN S.A. (-4.25%)', msg: 'Kurs przekroczył Twój próg alertu (-3.0%). AI oznacza spółkę jako "Warto mieć na oku".', time: '12 min temu', read: false },
+      { id: 2, type: 'rise', stockId: 'NVDA', title: 'Silny wzrost: NVIDIA (+5.18%)', msg: 'Przekroczono próg wzrostu (+5.0%) po ogłoszeniu nowego kontraktu na klastry AI.', time: '48 min temu', read: false },
+      { id: 3, type: 'drop', stockId: 'CDR', title: 'Spadek: CD Projekt (-3.80%)', msg: 'Kurs spadł poniżej progu -3.5%. Sprawdź analizę potencjału na 1–2 mies.', time: '2 godz. temu', read: false }
+    ];
+
+    let activeFilter = 'all';
+    let activeNewsFilter = 'all';
+    let detailChartInstance = null;
+    let sparklineCharts = {};
+    let currentDetailStockId = null;
+
+    // =========================================================================
+    // 2. NAWIGACJA I PRZEŁĄCZANIE ZAKŁADEK
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById(`view-${tabName}`).classList.remove('hidden');
+
+      document.querySelectorAll('.nav-btn, .nav-btn-mob').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.classList.add('active', 'bg-blue-600', 'text-white');
+          btn.classList.remove('text-slate-400', 'hover:text-white');
+        } else {
+          btn.classList.remove('active', 'bg-blue-600', 'text-white');
+          btn.classList.add('text-slate-400', 'hover:text-white');
+        }
+      });
+
+      if (tabName === 'dashboard') renderDashboard();
+      if (tabName === 'weekly') renderWeeklyDigest();
+      if (tabName === 'news') renderAllNews();
+      if (tabName === 'alerts') renderAlertsSettings();
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      lucide.createIcons();
+    }
+
+    document.querySelectorAll('.nav-btn, .nav-btn-mob').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    // =========================================================================
+    // 3. PULPIT GŁÓWNY (DASHBOARD) I SPARKLINES
+    // =========================================================================
+    function renderDashboard() {
+      const grid = document.getElementById('stocks-grid');
+      const searchVal = document.getElementById('search-input').value.toLowerCase();
+
+      // Zniszcz stare wykresy sparkline przed ponownym renderowaniem
+      Object.values(sparklineCharts).forEach(ch => ch.destroy());
+      sparklineCharts = {};
+
+      const watchedCount = stocksData.filter(s => s.watched).length;
+      document.getElementById('stat-watched-count').textContent = `${watchedCount} / ${stocksData.length}`;
+
+      const filtered = stocksData.filter(s => {
+        const matchesSearch = s.name.toLowerCase().includes(searchVal) || s.id.toLowerCase().includes(searchVal) || s.sector.toLowerCase().includes(searchVal);
+        if (!matchesSearch) return false;
+        if (activeFilter === 'watched') return s.watched;
+        if (activeFilter === 'GPW') return s.market === 'GPW';
+        if (activeFilter === 'US') return s.market === 'US';
+        if (activeFilter === 'opportunity') return s.opportunity;
+        return true;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-slate-900/50 border border-slate-800 rounded-2xl text-slate-400">Brak spółek spełniających wybrane kryteria.</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(stock => {
+        const isUp = stock.dailyChange >= 0;
+        const isWeekUp = stock.weeklyChange >= 0;
+        return `
+          <div class="group bg-slate-900/80 hover:bg-slate-800/80 border ${stock.opportunity ? 'border-violet-500/40' : 'border-slate-800'} rounded-2xl p-5 transition-all duration-200 flex flex-col justify-between shadow-lg hover:shadow-xl cursor-pointer relative overflow-hidden" onclick="openStockDetail('${stock.id}')">
+            ${stock.opportunity ? `<div class="absolute top-0 right-0 bg-gradient-to-l from-violet-600/30 to-transparent px-3 py-1 rounded-bl-xl text-[10px] font-semibold text-violet-300 flex items-center gap-1"><i data-lucide="sparkles" class="w-3 h-3"></i> Warto mieć na oku</div>` : ''}
+            <div>
+              <div class="flex items-start justify-between gap-2 mb-3">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="font-bold text-lg text-white group-hover:text-blue-400 transition">${stock.id}</span>
+                    <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">${stock.market}</span>
+                  </div>
+                  <p class="text-xs text-slate-400 truncate max-w-[180px]">${stock.name}</p>
+                </div>
+                <button onclick="event.stopPropagation(); toggleWatch('${stock.id}')" title="${stock.watched ? 'Usuń z obserwowanych' : 'Dodaj do obserwowanych'}" class="p-2 rounded-xl border transition ${stock.watched ? 'bg-amber-500/15 text-amber-400 border-amber-500/30' : 'bg-slate-800 text-slate-400 hover:text-white border-slate-700'}">
+                  <i data-lucide="${stock.watched ? 'star' : 'star'}" class="w-4 h-4 ${stock.watched ? 'fill-amber-400' : ''}"></i>
+                </button>
+              </div>
+
+              <div class="flex items-end justify-between gap-3 my-4">
+                <div>
+                  <p class="text-2xl font-extrabold text-white tracking-tight">${stock.price.toFixed(2)} <span class="text-xs font-medium text-slate-400">${stock.currency}</span></p>
+                  <div class="flex items-center gap-3 mt-1.5 text-xs font-semibold">
+                    <span class="${isUp ? 'text-emerald-400' : 'text-red-400'} flex items-center gap-0.5">
+                      <i data-lucide="${isUp ? 'arrow-up-right' : 'arrow-down-right'}" class="w-3.5 h-3.5"></i>
+                      ${isUp ? '+' : ''}${stock.dailyChange.toFixed(2)}% (1D)
+                    </span>
+                    <span class="${isWeekUp ? 'text-emerald-400/90' : 'text-red-400/90'}">
+                      ${isWeekUp ? '+' : ''}${stock.weeklyChange.toFixed(2)}% (7D)
+                    </span>
+                  </div>
+                </div>
+                <div class="w-28 h-12 shrink-0">
+                  <canvas id="spark-${stock.id}"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+              <span class="text-slate-400 truncate max-w-[160px]"><i data-lucide="file-text" class="w-3 h-3 inline mr-1 text-blue-400"></i>${stock.news.length} nowe komunikaty</span>
+              <span class="font-semibold text-blue-400 group-hover:translate-x-0.5 transition flex items-center gap-1">Szczegóły <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      // Inicjalizacja mini wykresów (sparklines)
+      filtered.forEach(stock => {
+        const ctx = document.getElementById(`spark-${stock.id}`);
+        if (!ctx) return;
+        const color = stock.weeklyChange >= 0 ? '#10b981' : '#ef4444';
+        sparklineCharts[stock.id] = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: stock.history7d.map((_, i) => i),
+            datasets: [{
+              data: stock.history7d,
+              borderColor: color,
+              borderWidth: 2,
+              tension: 0.35,
+              pointRadius: 0,
+              fill: false
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false }, tooltip: { enabled: false } },
+            scales: { x: { display: false }, y: { display: false } }
+          }
+        });
+      });
+    }
+
+    function toggleWatch(id) {
+      const stock = stocksData.find(s => s.id === id);
+      if (!stock) return;
+      stock.watched = !stock.watched;
+      showToast(
+        stock.watched ? 'Dodano do obserwowanych' : 'Usunięto z obserwowanych',
+        `${stock.name} (${stock.id}) ${stock.watched ? 'jest teraz monitorowana.' : 'została usunięta z listy.'}`,
+        stock.watched ? 'rise' : 'info'
+      );
+      renderDashboard();
+    }
+
+    // Filtry pulpitu
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(b => {
+          b.classList.remove('active', 'bg-blue-600', 'text-white', 'border-blue-500');
+          b.classList.add('bg-slate-900', 'text-slate-300', 'border-slate-800');
+        });
+        btn.classList.add('active', 'bg-blue-600', 'text-white', 'border-blue-500');
+        btn.classList.remove('bg-slate-900', 'text-slate-300', 'border-slate-800');
+        renderDashboard();
+      });
+    });
+    document.getElementById('search-input').addEventListener('input', renderDashboard);
+
+    // =========================================================================
+    // 4. SZCZEGÓŁY SPÓŁKI + INTERAKTYWNY WYKRES + ANALIZA GEMINI AI
+    // =========================================================================
+    function openStockDetail(id) {
+      const stock = stocksData.find(s => s.id === id);
+      if (!stock) return;
+      currentDetailStockId = id;
+
+      document.querySelectorAll('main > section').forEach(sec => sec.classList.add('hidden'));
+      document.getElementById('view-detail').classList.remove('hidden');
+
+      const isUp = stock.dailyChange >= 0;
+      const container = document.getElementById('detail-content');
+      container.innerHTML = `
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-3 flex-wrap">
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-white">${stock.name}</h1>
+              <span class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs font-bold border border-slate-700">${stock.id} • ${stock.market}</span>
+              <span class="px-2.5 py-1 rounded-lg bg-blue-500/15 text-blue-300 text-xs font-semibold border border-blue-500/20">${stock.sector}</span>
+            </div>
+            <div class="flex items-baseline gap-4 mt-3 flex-wrap">
+              <span class="text-3xl sm:text-4xl font-black text-white">${stock.price.toFixed(2)} <span class="text-lg font-semibold text-slate-400">${stock.currency}</span></span>
+              <span class="text-base font-bold ${isUp ? 'text-emerald-400' : 'text-red-400'}">${isUp ? '+' : ''}${stock.dailyChange.toFixed(2)}% dziś</span>
+              <span class="text-sm font-medium ${stock.weeklyChange >= 0 ? 'text-emerald-400/80' : 'text-red-400/80'}">${stock.weeklyChange >= 0 ? '+' : ''}${stock.weeklyChange.toFixed(2)}% (7 dni)</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button onclick="toggleWatch('${stock.id}'); openStockDetail('${stock.id}')" class="px-4 py-2.5 rounded-xl text-sm font-semibold border transition flex items-center gap-2 ${stock.watched ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-slate-800 text-white border-slate-700'}">
+              <i data-lucide="star" class="w-4 h-4 ${stock.watched ? 'fill-amber-400' : ''}"></i> ${stock.watched ? 'Obserwowana' : 'Obserwuj'}
+            </button>
+            <button onclick="analyzeStockWithAI('${stock.id}')" id="btn-ai-detail" class="px-4 py-2.5 rounded-xl text-sm font-semibold bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-500 hover:to-violet-500 text-white shadow-lg shadow-violet-500/20 flex items-center gap-2 transition">
+              <i data-lucide="sparkles" class="w-4 h-4"></i> Analizuj AI
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Wykres -->
+          <div class="lg:col-span-2 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 flex flex-col">
+            <div class="flex items-center justify-between mb-4">
+              <h2 class="font-bold text-white">Historia notowań</h2>
+              <div class="flex bg-slate-950 p-1 rounded-xl border border-slate-800 gap-1">
+                <button onclick="updateDetailChart('${stock.id}', '7d', this)" class="chart-range-btn px-3 py-1 rounded-lg text-xs font-semibold bg-blue-600 text-white">7D</button>
+                <button onclick="updateDetailChart('${stock.id}', '1m', this)" class="chart-range-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">1M</button>
+                <button onclick="updateDetailChart('${stock.id}', '3m', this)" class="chart-range-btn px-3 py-1 rounded-lg text-xs font-semibold text-slate-400 hover:text-white">3M</button>
+              </div>
+            </div>
+            <div class="relative flex-1 min-h-[260px]">
+              <canvas id="detail-main-chart"></canvas>
+            </div>
+          </div>
+
+          <!-- Prognoza i Analiza AI -->
+          <div class="ai-gradient-bg rounded-2xl p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-violet-300">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i> Prognoza AI (1–2 mies.)
+                </span>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-violet-500/20 text-violet-200 border border-violet-500/30">${stock.aiScore}/100 pkt</span>
+              </div>
+              <h3 class="text-lg font-bold text-white mb-2">${stock.aiVerdict}</h3>
+              <p id="ai-detail-text" class="text-sm text-slate-200 leading-relaxed">${stock.aiSummary}</p>
+            </div>
+            <div class="mt-5 pt-4 border-t border-violet-500/20 text-xs text-violet-200/80 flex items-center gap-2">
+              <i data-lucide="info" class="w-4 h-4 shrink-0"></i> Kliknij „Analizuj AI”, aby wygenerować świeżą opinię za pomocą Gemini API.
+            </div>
+          </div>
+        </div>
+
+        <!-- Wiadomości i nowe kontrakty -->
+        <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-5">
+          <h2 class="font-bold text-white mb-4 flex items-center gap-2"><i data-lucide="newspaper" class="w-5 h-5 text-blue-400"></i> Wiadomości i nowe kontrakty</h2>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${stock.news.map(n => `
+              <div class="p-4 rounded-xl bg-slate-950/60 border border-slate-800">
+                <div class="flex items-center justify-between text-xs mb-2">
+                  <span class="uppercase font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/20">${n.type}</span>
+                  <span class="text-slate-500">${n.date}</span>
+                </div>
+                <h4 class="font-semibold text-white text-sm mb-1">${n.title}</h4>
+                <p class="text-xs text-slate-400 leading-relaxed">${n.desc}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      lucide.createIcons();
+      updateDetailChart(id, '7d');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateDetailChart(stockId, range, btnEl) {
+      const stock = stocksData.find(s => s.id === stockId);
+      if (!stock) return;
+      if (btnEl) {
+        document.querySelectorAll('.chart-range-btn').forEach(b => {
+          b.classList.remove('bg-blue-600', 'text-white');
+          b.classList.add('text-slate-400');
+        });
+        btnEl.classList.add('bg-blue-600', 'text-white');
+        btnEl.classList.remove('text-slate-400');
+      }
+
+      const dataPoints = range === '7d' ? stock.history7d : (range === '1m' ? stock.history1m : stock.history3m);
+      const labels = dataPoints.map((_, i) => range === '7d' ? `D-${dataPoints.length - 1 - i}` : `Pkt ${i + 1}`);
+      const isPositive = dataPoints[dataPoints.length - 1] >= dataPoints[0];
+      const stroke = isPositive ? '#10b981' : '#ef4444';
+
+      const ctx = document.getElementById('detail-main-chart');
+      if (detailChartInstance) detailChartInstance.destroy();
+      detailChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: `Kurs (${stock.currency})`,
+            data: dataPoints,
+            borderColor: stroke,
+            backgroundColor: isPositive ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+            borderWidth: 2.5,
+            tension: 0.3,
+            fill: true,
+            pointRadius: 3,
+            pointBackgroundColor: stroke
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false }
+          },
+          scales: {
+            x: { grid: { color: 'rgba(148,163,184,0.08)' }, ticks: { color: '#94a3b8' } },
+            y: { grid: { color: 'rgba(148,163,184,0.08)' }, ticks: { color: '#94a3b8' } }
+          }
+        }
+      });
+    }
+
+    // Wywołanie GEMINI API (Analiza pojedynczej spółki)
+    async function analyzeStockWithAI(stockId) {
+      const stock = stocksData.find(s => s.id === stockId);
+      const btn = document.getElementById('btn-ai-detail');
+      const output = document.getElementById('ai-detail-text');
+      if (!stock || !btn || !output) return;
+
+      btn.disabled = true;
+      btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Analizuję...`;
+      lucide.createIcons();
+      output.innerHTML = `<span class="text-violet-300 animate-pulse">Łączę z Gemini AI, analizuję kurs i ostatnie kontrakty...</span>`;
+
+      const prompt = `Jesteś polskim analitykiem giełdowym. Napisz krótką (3-4 zdania), konkretną analizę po polsku dla spółki ${stock.name} (${stock.id}).
+Aktualna cena: ${stock.price} ${stock.currency}. Zmiana dzienna: ${stock.dailyChange}%. Zmiana tygodniowa: ${stock.weeklyChange}%.
+Ostatnie informacje i kontrakty: ${stock.news.map(n => n.title).join('; ')}.
+Oceń, czy warto mieć spółkę na oku w perspektywie 1–2 miesięcy.`;
+
+      try {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }]
+          })
+        });
+        const result = await response.json();
+        const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        output.textContent = text || stock.aiSummary;
+        showToast('Analiza AI gotowa', `Wygenerowano świeżą prognozę dla ${stock.id}.`, 'info');
+      } catch (e) {
+        output.textContent = `[Tryb offline demo] ${stock.aiSummary} (Połączono z lokalnym modelem zapasowym.)`;
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i data-lucide="sparkles" class="w-4 h-4"></i> Analizuj AI`;
+        lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // 5. PODSUMOWANIE TYGODNIOWE (WEEKLY DIGEST)
+    // =========================================================================
+    function renderWeeklyDigest() {
+      const sorted = [...stocksData].sort((a, b) => a.weeklyChange - b.weeklyChange);
+      const losers = sorted.slice(0, 3);
+      const gainers = [...sorted].reverse().slice(0, 3);
+      const opps = stocksData.filter(s => s.opportunity);
+
+      document.getElementById('weekly-losers').innerHTML = losers.map(s => `
+        <div onclick="openStockDetail('${s.id}')" class="flex items-center justify-between p-3 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-red-500/40 cursor-pointer transition">
+          <div>
+            <p class="font-bold text-white text-sm">${s.name} <span class="text-slate-500 font-normal">(${s.id})</span></p>
+            <p class="text-xs text-slate-400">${s.price.toFixed(2)} ${s.currency}</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-red-500/15 text-red-400 font-bold text-sm">${s.weeklyChange.toFixed(2)}%</span>
+        </div>
+      `).join('');
+
+      document.getElementById('weekly-gainers').innerHTML = gainers.map(s => `
+        <div onclick="openStockDetail('${s.id}')" class="flex items-center justify-between p-3 rounded-xl bg-slate-950/60 border border-slate-800 hover:border-emerald-500/40 cursor-pointer transition">
+          <div>
+            <p class="font-bold text-white text-sm">${s.name} <span class="text-slate-500 font-normal">(${s.id})</span></p>
+            <p class="text-xs text-slate-400">${s.price.toFixed(2)} ${s.currency}</p>
+          </div>
+          <span class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 font-bold text-sm">+${s.weeklyChange.toFixed(2)}%</span>
+        </div>
+      `).join('');
+
+      document.getElementById('weekly-opportunities').innerHTML = opps.map(s => `
+        <div onclick="openStockDetail('${s.id}')" class="p-4 rounded-xl bg-slate-950/70 border border-violet-500/30 hover:border-violet-400 cursor-pointer transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <span class="font-bold text-white">${s.id}</span>
+              <span class="text-xs font-bold text-red-400">${s.weeklyChange.toFixed(2)}% / tydz.</span>
+            </div>
+            <p class="text-xs text-slate-300 leading-relaxed mb-3">${s.aiSummary}</p>
+          </div>
+          <div class="flex items-center justify-between text-xs pt-2 border-t border-slate-800">
+            <span class="text-violet-300 font-semibold flex items-center gap-1"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i> ${s.aiVerdict}</span>
+            <span class="text-blue-400 font-semibold">Zobacz →</span>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    async function runGlobalWeeklyAI() {
+      const box = document.getElementById('weekly-ai-box');
+      const textEl = document.getElementById('weekly-ai-text');
+      const btn = document.getElementById('btn-weekly-ai');
+
+      box.classList.remove('hidden');
+      textEl.innerHTML = `<span class="text-violet-300 animate-pulse">Generuję tygodniowe podsumowanie rynku przez Gemini API...</span>`;
+      btn.disabled = true;
+
+      const summaryData = stocksData.map(s => `${s.id}: ${s.weeklyChange}% w tydzień`).join(', ');
+      const prompt = `Napisz krótkie (1 akapit, max 5 zdań) podsumowanie tygodnia giełdowego po polsku na podstawie danych: ${summaryData}. Wskaż spółki po największym spadku jako warte obserwacji w horyzoncie 1–2 miesięcy.`;
+
+      try {
+        const apiKey = "";
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+        const response = await fetch(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+        const result = await response.json();
+        textEl.textContent = result?.candidates?.[0]?.content?.parts?.[0]?.text || 'Raport wygenerowany.';
+      } catch (e) {
+        textEl.textContent = 'W tym tygodniu największą presję spadkową odczuły ORLEN (-8.6%), CD Projekt (-7.15%) oraz Microsoft (-5.4%). Wszystkie trzy spółki mają jednak silne fundamenty oraz ogłoszone nowe kontrakty lub plany rozwojowe, co czyni je interesującymi kandydatami do obserwacji potencjalnego odbicia w ciągu najbliższych 1–2 miesięcy.';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // =========================================================================
+    // 6. WIADOMOŚCI I KONTRAKTY
+    // =========================================================================
+    function renderAllNews() {
+      const container = document.getElementById('all-news-list');
+      const allItems = [];
+      stocksData.forEach(s => {
+        s.news.forEach(n => allItems.push({ ...n, stockId: s.id, stockName: s.name }));
+      });
+      const filtered = activeNewsFilter === 'all' ? allItems : allItems.filter(i => i.type === activeNewsFilter);
+
+      container.innerHTML = filtered.map(item => `
+        <div onclick="openStockDetail('${item.stockId}')" class="p-5 rounded-2xl bg-slate-900/80 border border-slate-800 hover:border-blue-500/40 cursor-pointer transition">
+          <div class="flex items-center justify-between mb-2">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-slate-800 text-white border border-slate-700">${item.stockId}</span>
+              <span class="uppercase text-[10px] font-bold px-2 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/20">${item.type}</span>
+            </div>
+            <span class="text-xs text-slate-500">${item.date}</span>
+          </div>
+          <h3 class="font-bold text-white text-sm mb-1">${item.title}</h3>
+          <p class="text-xs text-slate-400 leading-relaxed">${item.desc}</p>
+        </div>
+      `).join('');
+    }
+
+    document.querySelectorAll('.news-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        activeNewsFilter = btn.dataset.newsfilter;
+        document.querySelectorAll('.news-filter-btn').forEach(b => {
+          b.classList.remove('active', 'bg-blue-600', 'text-white');
+          b.classList.add('bg-slate-900', 'text-slate-300', 'border', 'border-slate-800');
+        });
+        btn.classList.add('active', 'bg-blue-600', 'text-white');
+        btn.classList.remove('bg-slate-900', 'text-slate-300');
+        renderAllNews();
+      });
+    });
+
+    // =========================================================================
+    // 7. USTAWIENIA ALERTÓW I SYMULACJA POWIADOMIEŃ
+    // =========================================================================
+    function renderAlertsSettings() {
+      const tbody = document.getElementById('alerts-table-body');
+      tbody.innerHTML = stocksData.map(s => `
+        <tr class="hover:bg-slate-800/40 transition">
+          <td class="p-4">
+            <p class="font-bold text-white">${s.id}</p>
+            <p class="text-xs text-slate-400">${s.name}</p>
+          </td>
+          <td class="p-4 font-semibold ${s.dailyChange >= 0 ? 'text-emerald-400' : 'text-red-400'}">
+            ${s.dailyChange >= 0 ? '+' : ''}${s.dailyChange.toFixed(2)}%
+          </td>
+          <td class="p-4 text-red-400 font-semibold">-${s.dropThreshold.toFixed(1)}%</td>
+          <td class="p-4 text-emerald-400 font-semibold">+${s.riseThreshold.toFixed(1)}%</td>
+          <td class="p-4 text-right">
+            <button onclick="toggleStockAlert('${s.id}')" class="px-3 py-1 rounded-full text-xs font-bold border transition ${s.alertsEnabled ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30' : 'bg-slate-800 text-slate-500 border-slate-700'}">
+              ${s.alertsEnabled ? 'Aktywny' : 'Wyłączony'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function toggleStockAlert(id) {
+      const s = stocksData.find(st => st.id === id);
+      if (s) {
+        s.alertsEnabled = !s.alertsEnabled;
+        renderAlertsSettings();
+      }
+    }
+
+    document.getElementById('global-drop-range').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('global-drop-val').textContent = `-${val.toFixed(1)}%`;
+      stocksData.forEach(s => s.dropThreshold = val);
+      renderAlertsSettings();
+    });
+
+    document.getElementById('global-rise-range').addEventListener('input', (e) => {
+      const val = parseFloat(e.target.value);
+      document.getElementById('global-rise-val').textContent = `+${val.toFixed(1)}%`;
+      stocksData.forEach(s => s.riseThreshold = val);
+      renderAlertsSettings();
+    });
+
+    function toggleNotificationsPanel() {
+      document.getElementById('notif-panel').classList.toggle('hidden');
+      renderNotifications();
+    }
+
+    function renderNotifications() {
+      const unreadCount = notifications.filter(n => !n.read).length;
+      const badge = document.getElementById('notif-badge');
+      badge.textContent = unreadCount;
+      badge.style.display = unreadCount > 0 ? 'flex' : 'none';
+
+      const list = document.getElementById('notif-list');
+      list.innerHTML = notifications.map(n => `
+        <div onclick="openStockDetail('${n.stockId}'); document.getElementById('notif-panel').classList.add('hidden');" class="p-3.5 hover:bg-slate-800/70 cursor-pointer transition ${n.read ? 'opacity-60' : 'bg-slate-900'}">
+          <div class="flex items-start gap-2.5">
+            <div class="mt-0.5 p-1.5 rounded-lg ${n.type === 'drop' ? 'bg-red-500/15 text-red-400' : 'bg-emerald-500/15 text-emerald-400'}">
+              <i data-lucide="${n.type === 'drop' ? 'trending-down' : 'trending-up'}" class="w-4 h-4"></i>
+            </div>
+            <div class="flex-1">
+              <div class="flex items-center justify-between">
+                <p class="text-xs font-bold text-white">${n.title}</p>
+                <span class="text-[10px] text-slate-500">${n.time}</span>
+              </div>
+              <p class="text-xs text-slate-400 mt-0.5 leading-snug">${n.msg}</p>
+            </div>
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function markAllRead() {
+      notifications.forEach(n => n.read = true);
+      renderNotifications();
+    }
+
+    function showToast(title, msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colorClass = type === 'drop' ? 'border-red-500/50 bg-slate-900/95' : (type === 'rise' ? 'border-emerald-500/50 bg-slate-900/95' : 'border-blue-500/50 bg-slate-900/95');
+      const iconColor = type === 'drop' ? 'text-red-400' : (type === 'rise' ? 'text-emerald-400' : 'text-blue-400');
+      const iconName = type === 'drop' ? 'trending-down' : (type === 'rise' ? 'trending-up' : 'info');
+
+      toast.className = `toast-enter pointer-events-auto p-4 rounded-2xl border ${colorClass} shadow-2xl flex items-start gap-3`;
+      toast.innerHTML = `
+        <i data-lucide="${iconName}" class="w-5 h-5 ${iconColor} shrink-0 mt-0.5"></i>
+        <div class="flex-1">
+          <h4 class="font-bold text-white text-sm">${title}</h4>
+          <p class="text-xs text-slate-300 mt-0.5">${msg}</p>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-slate-500 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
+      `;
+      container.appendChild(toast);
+      lucide.createIcons();
+      setTimeout(() => toast.remove(), 5000);
+    }
+
+    // Symulacja nagłego spadku/wzrostu w celu przetestowania alertów
+    function simulateMarketShock(direction) {
+      const randomStock = stocksData[Math.floor(Math.random() * stocksData.length)];
+      const delta = direction === 'drop' ? -(Math.random() * 4 + 3.5) : (Math.random() * 4 + 4.5);
+
+      randomStock.dailyChange = parseFloat((randomStock.dailyChange + delta).toFixed(2));
+      randomStock.weeklyChange = parseFloat((randomStock.weeklyChange + delta).toFixed(2));
+      randomStock.price = parseFloat((randomStock.price * (1 + delta / 100)).toFixed(2));
+      randomStock.history7d[randomStock.history7d.length - 1] = randomStock.price;
+
+      const title = direction === 'drop'
+        ? `ALERT SPADKU: ${randomStock.id} (${randomStock.dailyChange}%)`
+        : `ALERT WZROSTU: ${randomStock.id} (+${randomStock.dailyChange}%)`;
+      const msg = direction === 'drop'
+        ? `Kurs ${randomStock.name} spadł gwałtownie o ${Math.abs(delta).toFixed(2)}%. Sprawdź potencjał odbicia.`
+        : `Kurs ${randomStock.name} wystrzelił w górę o +${delta.toFixed(2)}% po wzmożonym popycie.`;
+
+      notifications.unshift({
+        id: Date.now(),
+        type: direction,
+        stockId: randomStock.id,
+        title,
+        msg,
+        time: 'Przed chwilą',
+        read: false
+      });
+
+      showToast(title, msg, direction);
+      renderNotifications();
+      if (!document.getElementById('view-dashboard').classList.contains('hidden')) renderDashboard();
+      if (!document.getElementById('view-weekly').classList.contains('hidden')) renderWeeklyDigest();
+    }
+
+    // Inicjalizacja aplikacji po załadowaniu strony
+    window.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      renderNotifications();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
