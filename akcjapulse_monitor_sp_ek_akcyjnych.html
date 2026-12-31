@@ -35,11 +35,14 @@
       </div>
 
       <div class="flex items-center gap-2 flex-wrap">
-        <button onclick="requestNotificationPermission()" id="notif-btn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
-          <i class="fa-solid fa-bell mr-1"></i> Włącz powiadomienia
+        <button onclick="openAddModal()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition">
+          <i class="fa-solid fa-plus mr-1"></i> Dodaj spółkę
         </button>
-        <button onclick="refreshAllPrices()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
-          <i class="fa-solid fa-rotate mr-1"></i> Odśwież teraz
+        <button onclick="requestNotificationPermission()" id="notif-btn" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
+          <i class="fa-solid fa-bell mr-1"></i> Powiadomienia
+        </button>
+        <button onclick="refreshAllPrices(true)" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-200 border border-gray-700 transition">
+          <i class="fa-solid fa-rotate mr-1"></i> Odśwież
         </button>
         <button onclick="openApiModal()" class="px-3 py-1.5 text-xs font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition">
           <i class="fa-solid fa-key mr-1"></i> Ustawienia API
@@ -72,20 +75,25 @@
       <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
         <div>
           <h2 id="detail-title" class="text-xl font-bold text-white">Wybierz spółkę</h2>
-          <p id="detail-subtitle" class="text-xs text-gray-400">Kliknij kafelek powyżej, aby zobaczyć wykres</p>
+          <p id="detail-subtitle" class="text-xs text-gray-400">Kliknij kafelek powyżej, aby zobaczyć wykres i szczegóły</p>
         </div>
-        <div class="text-right">
-          <div id="detail-price" class="text-2xl font-bold text-white">—</div>
-          <div id="detail-change" class="text-sm font-medium">—</div>
+        <div class="text-right flex items-center gap-4">
+          <div>
+            <div id="detail-price" class="text-2xl font-bold text-white">—</div>
+            <div id="detail-change" class="text-sm font-medium">—</div>
+          </div>
+          <button id="delete-stock-btn" onclick="deleteSelectedStock()" class="hidden px-2.5 py-1.5 text-xs rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-400 border border-rose-500/30 transition" title="Usuń spółkę z listy">
+            <i class="fa-solid fa-trash"></i>
+          </button>
         </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 h-64">
+        <div class="lg:col-span-2 h-72">
           <canvas id="detailChart"></canvas>
         </div>
         <div class="space-y-3">
-          <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider">Informacje</h3>
+          <h3 class="text-sm font-semibold text-gray-300 uppercase tracking-wider">Status i informacje</h3>
           <div id="detail-news" class="space-y-2 text-sm text-gray-300"></div>
         </div>
       </div>
@@ -102,6 +110,48 @@
     </section>
   </main>
 
+  <!-- Modal Dodawania Spółki -->
+  <div id="add-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+    <div class="bg-[#131926] border border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="text-lg font-bold text-white">Dodaj nową spółkę</h2>
+        <button onclick="closeAddModal()" class="text-gray-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+      </div>
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">Ticker / Symbol (np. TSLA, MSFT, META, CDR)</label>
+          <input id="new-symbol" type="text" placeholder="np. TSLA" class="w-full bg-[#0b0f19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white uppercase focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-gray-400 mb-1">Nazwa własna (np. Tesla Inc.)</label>
+          <input id="new-name" type="text" placeholder="np. Tesla Inc." class="w-full bg-[#0b0f19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Rynek</label>
+            <select id="new-market" class="w-full bg-[#0b0f19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="US">USA (USD)</option>
+              <option value="GPW">GPW (PLN)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-gray-400 mb-1">Waluta</label>
+            <select id="new-currency" class="w-full bg-[#0b0f19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
+              <option value="USD">USD</option>
+              <option value="PLN">PLN</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </div>
+        </div>
+        <p class="text-[11px] text-gray-400">Dla spółek z USA wystarczy sam symbol (np. <strong>MSFT</strong>). Dla GPW darmowe plany API (zwłaszcza Finnhub) często nie zwracają notowań.</p>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAddModal()" class="px-3 py-2 text-xs rounded-lg bg-gray-800 text-gray-300">Anuluj</button>
+        <button onclick="addNewStock()" class="px-4 py-2 text-xs font-medium rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white">Dodaj i pobierz</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Ustawień API -->
   <div id="api-modal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
     <div class="bg-[#131926] border border-gray-700 rounded-2xl max-w-md w-full p-6 space-y-4">
@@ -114,9 +164,9 @@
         <div>
           <label class="block text-xs font-medium text-gray-400 mb-1">Dostawca API</label>
           <select id="api-provider" class="w-full bg-[#0b0f19] border border-gray-700 rounded-lg px-3 py-2 text-sm text-white focus:outline-none focus:border-indigo-500">
-            <option value="twelvedata">Twelve Data (twelvedata.com)</option>
-            <option value="finnhub">Finnhub (finnhub.io)</option>
-            <option value="alphavantage">Alpha Vantage (alphavantage.co)</option>
+            <option value="twelvedata">Twelve Data (polecane — daje też wykres 30 dni)</option>
+            <option value="finnhub">Finnhub (szybkie kursy USA)</option>
+            <option value="alphavantage">Alpha Vantage</option>
           </select>
         </div>
 
@@ -145,19 +195,37 @@
   </div>
 
   <script>
-    const stocks = [
-      { id: 'PKN', symbolTwelve: 'PKN:WSE', symbolFinn: 'PKN.WA', name: 'ORLEN S.A.', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] },
-      { id: 'PKO', symbolTwelve: 'PKO:WSE', symbolFinn: 'PKO.WA', name: 'PKO BP', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] },
-      { id: 'KGH', symbolTwelve: 'KGH:WSE', symbolFinn: 'KGH.WA', name: 'KGHM Polska Miedź', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] },
-      { id: 'PEO', symbolTwelve: 'PEO:WSE', symbolFinn: 'PEO.WA', name: 'Bank Pekao', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] },
-      { id: 'AAPL', symbolTwelve: 'AAPL', symbolFinn: 'AAPL', name: 'Apple Inc.', market: 'US', currency: 'USD', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] },
-      { id: 'NVDA', symbolTwelve: 'NVDA', symbolFinn: 'NVDA', name: 'NVIDIA Corp.', market: 'US', currency: 'USD', price: 0, change: 0, history: [], news: ['Oczekiwanie na dane z API...'] }
+    const defaultStocks = [
+      { id: 'AAPL', symbolTwelve: 'AAPL', symbolFinn: 'AAPL', name: 'Apple Inc.', market: 'US', currency: 'USD', price: 0, change: 0, history: [], labels: [], news: ['Oczekiwanie na dane z API...'] },
+      { id: 'NVDA', symbolTwelve: 'NVDA', symbolFinn: 'NVDA', name: 'NVIDIA Corp.', market: 'US', currency: 'USD', price: 0, change: 0, history: [], labels: [], news: ['Oczekiwanie na dane z API...'] },
+      { id: 'MSFT', symbolTwelve: 'MSFT', symbolFinn: 'MSFT', name: 'Microsoft Corp.', market: 'US', currency: 'USD', price: 0, change: 0, history: [], labels: [], news: ['Oczekiwanie na dane z API...'] },
+      { id: 'PKN', symbolTwelve: 'PKN:WSE', symbolFinn: 'PKN.WA', name: 'ORLEN S.A.', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], labels: [], news: ['Uwaga: darmowe API rzadko obsługują GPW.'] },
+      { id: 'PKO', symbolTwelve: 'PKO:WSE', symbolFinn: 'PKO.WA', name: 'PKO BP', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], labels: [], news: ['Uwaga: darmowe API rzadko obsługują GPW.'] },
+      { id: 'KGH', symbolTwelve: 'KGH:WSE', symbolFinn: 'KGH.WA', name: 'KGHM Polska Miedź', market: 'GPW', currency: 'PLN', price: 0, change: 0, history: [], labels: [], news: ['Uwaga: darmowe API rzadko obsługują GPW.'] }
     ];
 
+    function loadStocks() {
+      try {
+        const saved = localStorage.getItem('ap_stocks_v2');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(defaultStocks));
+    }
+
+    function saveStocks() {
+      try {
+        localStorage.setItem('ap_stocks_v2', JSON.stringify(stocks));
+      } catch (e) {}
+    }
+
+    let stocks = loadStocks();
     let currentFilter = 'ALL';
     let selectedStock = stocks[0];
     let chartInstance = null;
-    let alerts = [];
+    let alerts = JSON.parse(localStorage.getItem('ap_alerts') || '[]');
     const lastAlertState = {};
 
     function getSettings() {
@@ -180,11 +248,25 @@
         dot.className = 'inline-block w-2 h-2 rounded-full bg-amber-400';
         text.textContent = 'Brak klucza API — kliknij Ustawienia API';
       }
-
       const notifBtn = document.getElementById('notif-btn');
       if ('Notification' in window && Notification.permission === 'granted') {
-        notifBtn.innerHTML = '<i class="fa-solid fa-bell text-emerald-400 mr-1"></i> Powiadomienia włączone';
+        notifBtn.innerHTML = '<i class="fa-solid fa-bell text-emerald-400 mr-1"></i> Powiadomienia OK';
       }
+      renderAlertsLog();
+    }
+
+    function renderAlertsLog() {
+      const log = document.getElementById('alerts-log');
+      if (!alerts.length) {
+        log.innerHTML = '<p>Brak alertów. Powiadomienie pojawi się automatycznie, gdy kurs z API przekroczy ustawiony próg zmiany.</p>';
+        return;
+      }
+      log.innerHTML = alerts.slice(0, 15).map(a => `
+        <div class="p-2.5 rounded-lg bg-[#0b0f19] border border-gray-800 flex justify-between gap-2">
+          <div><span class="font-semibold text-white">${a.title}</span> — ${a.message}</div>
+          <span class="text-xs text-gray-500 shrink-0">${a.time}</span>
+        </div>
+      `).join('');
     }
 
     function requestNotificationPermission() {
@@ -211,8 +293,9 @@
       filtered.forEach(s => {
         const hasData = s.price > 0;
         const isPos = s.change >= 0;
+        const isSelected = selectedStock && selectedStock.id === s.id;
         const card = document.createElement('div');
-        card.className = `p-4 rounded-xl border cursor-pointer transition ${selectedStock.id === s.id ? 'bg-[#1a2234] border-indigo-500' : 'bg-[#131926] border-gray-800 hover:border-gray-600'}`;
+        card.className = `p-4 rounded-xl border cursor-pointer transition ${isSelected ? 'bg-[#1a2234] border-indigo-500' : 'bg-[#131926] border-gray-800 hover:border-gray-600'}`;
         card.onclick = () => { selectedStock = s; renderStocks(); renderDetail(); };
         card.innerHTML = `
           <div class="flex items-start justify-between mb-2">
@@ -226,18 +309,22 @@
             }
           </div>
           <div class="text-2xl font-bold text-white">${hasData ? s.price.toFixed(2) : '—'} <span class="text-xs font-normal text-gray-400">${s.currency}</span></div>
+          <div class="text-[11px] text-gray-500 mt-1">${s.history && s.history.length ? `${s.history.length} punktów na wykresie` : 'Brak historii'}</div>
         `;
         grid.appendChild(card);
       });
     }
 
     function renderDetail() {
+      if (!selectedStock) return;
       const s = selectedStock;
       const hasData = s.price > 0;
       const isPos = s.change >= 0;
       document.getElementById('detail-title').textContent = `${s.name} (${s.id})`;
       document.getElementById('detail-subtitle').textContent = `Rynek: ${s.market} | Waluta: ${s.currency}`;
       document.getElementById('detail-price').textContent = hasData ? `${s.price.toFixed(2)} ${s.currency}` : '—';
+      document.getElementById('delete-stock-btn').classList.remove('hidden');
+
       const ch = document.getElementById('detail-change');
       if (hasData) {
         ch.textContent = `${isPos ? '+' : ''}${s.change.toFixed(2)}% dzisiaj`;
@@ -248,22 +335,23 @@
       }
 
       const newsBox = document.getElementById('detail-news');
-      newsBox.innerHTML = s.news.map(n => `<div class="p-3 rounded-lg bg-[#0b0f19] border border-gray-800">${n}</div>`).join('');
+      newsBox.innerHTML = (s.news || []).map(n => `<div class="p-3 rounded-lg bg-[#0b0f19] border border-gray-800 text-xs leading-relaxed">${n}</div>`).join('');
 
       const ctx = document.getElementById('detailChart').getContext('2d');
       if (chartInstance) chartInstance.destroy();
-      const labels = s.history.map((_, i) => `Odczyt ${i + 1}`);
+      const labels = (s.labels && s.labels.length) ? s.labels : (s.history || []).map((_, i) => `#${i + 1}`);
       chartInstance = new Chart(ctx, {
         type: 'line',
         data: {
           labels: labels.length ? labels : ['Brak danych'],
           datasets: [{
             label: s.id,
-            data: s.history.length ? s.history : [0],
+            data: (s.history && s.history.length) ? s.history : [0],
             borderColor: isPos ? '#10b981' : '#f43f5e',
             backgroundColor: isPos ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)',
             fill: true,
-            tension: 0.3
+            tension: 0.25,
+            pointRadius: (s.history && s.history.length > 15) ? 1.5 : 3
           }]
         },
         options: {
@@ -271,7 +359,7 @@
           maintainAspectRatio: false,
           plugins: { legend: { display: false } },
           scales: {
-            x: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } },
+            x: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af', maxTicksLimit: 8 } },
             y: { grid: { color: '#1f2937' }, ticks: { color: '#9ca3af' } }
           }
         }
@@ -291,13 +379,9 @@
       }
 
       alerts.unshift({ title, message, type, time: new Date().toLocaleTimeString('pl-PL') });
-      const log = document.getElementById('alerts-log');
-      log.innerHTML = alerts.slice(0, 10).map(a => `
-        <div class="p-2.5 rounded-lg bg-[#0b0f19] border border-gray-800 flex justify-between gap-2">
-          <div><span class="font-semibold text-white">${a.title}</span> — ${a.message}</div>
-          <span class="text-xs text-gray-500 shrink-0">${a.time}</span>
-        </div>
-      `).join('');
+      if (alerts.length > 30) alerts.pop();
+      localStorage.setItem('ap_alerts', JSON.stringify(alerts));
+      renderAlertsLog();
     }
 
     async function fetchQuote(stock, provider, apiKey) {
@@ -327,12 +411,45 @@
           }
         }
       } catch (e) {
-        console.warn('Błąd pobierania dla', stock.id, e);
+        console.warn('Błąd pobierania kursu dla', stock.id, e);
       }
       return null;
     }
 
-    async function refreshAllPrices() {
+    async function fetchHistory(stock, provider, apiKey) {
+      try {
+        if (provider === 'twelvedata') {
+          const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(stock.symbolTwelve)}&interval=1day&outputsize=30&apikey=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          if (data.values && Array.isArray(data.values)) {
+            const vals = data.values.slice().reverse();
+            return {
+              labels: vals.map(v => v.datetime.slice(5)),
+              history: vals.map(v => parseFloat(v.close))
+            };
+          }
+        } else if (provider === 'alphavantage') {
+          const sym = stock.market === 'US' ? stock.id : stock.symbolFinn;
+          const url = `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(sym)}&apikey=${encodeURIComponent(apiKey)}`;
+          const res = await fetch(url);
+          const data = await res.json();
+          const series = data['Time Series (Daily)'];
+          if (series) {
+            const dates = Object.keys(series).sort().slice(-30);
+            return {
+              labels: dates.map(d => d.slice(5)),
+              history: dates.map(d => parseFloat(series[d]['4. close']))
+            };
+          }
+        }
+      } catch (e) {
+        console.warn('Błąd pobierania historii dla', stock.id, e);
+      }
+      return null;
+    }
+
+    async function refreshAllPrices(forceHistory = false) {
       const s = getSettings();
       document.getElementById('last-updated').textContent = new Date().toLocaleTimeString('pl-PL');
       if (!s.apiKey) return;
@@ -342,9 +459,28 @@
         if (result) {
           stock.price = result.price;
           stock.change = result.change;
-          stock.history.push(result.price);
-          if (stock.history.length > 20) stock.history.shift();
-          stock.news = [`Pobrano aktualny kurs z ${s.provider}: ${result.price.toFixed(2)} ${stock.currency}`];
+
+          if (forceHistory || !stock.history || stock.history.length < 3) {
+            const hist = await fetchHistory(stock, s.provider, s.apiKey);
+            if (hist) {
+              stock.history = hist.history;
+              stock.labels = hist.labels;
+            }
+          }
+
+          if (!stock.history || !stock.history.length) {
+            stock.history = [result.price];
+            stock.labels = [new Date().toLocaleTimeString('pl-PL').slice(0, 5)];
+          } else {
+            const lastLabel = new Date().toLocaleTimeString('pl-PL').slice(0, 5);
+            stock.history[stock.history.length - 1] = result.price;
+            stock.labels[stock.labels.length - 1] = lastLabel;
+          }
+
+          stock.news = [
+            `Ostatnia aktualizacja (${s.provider}): ${result.price.toFixed(2)} ${stock.currency} (${result.change >= 0 ? '+' : ''}${result.change.toFixed(2)}%).`,
+            s.provider === 'finnhub' ? 'Wskazówka: Finnhub na darmowym planie nie zwraca historii 30 dni. Zmień dostawcę na Twelve Data, aby widzieć pełne wykresy.' : `Liczba punktów historii w pamięci: ${stock.history.length}.`
+          ];
 
           if (Math.abs(result.change) >= s.threshold) {
             const alertKey = `${stock.id}_${result.change.toFixed(1)}`;
@@ -352,15 +488,80 @@
               lastAlertState[stock.id] = alertKey;
               triggerRealAlert(
                 result.change > 0 ? `Wzrost: ${stock.name}` : `Spadek: ${stock.name}`,
-                `Aktualna zmiana z API: ${result.change > 0 ? '+' : ''}${result.change.toFixed(2)}% (kurs: ${result.price.toFixed(2)} ${stock.currency})`,
+                `Zmiana: ${result.change > 0 ? '+' : ''}${result.change.toFixed(2)}% (kurs: ${result.price.toFixed(2)} ${stock.currency})`,
                 result.change > 0 ? 'rise' : 'drop'
               );
             }
           }
         } else {
-          stock.news = [`Nie udało się pobrać danych dla symbolu (${stock.id}) z ${s.provider}. Sprawdź, czy Twój plan API obejmuje tę giełdę.`];
+          stock.news = [
+            `Brak danych z ${s.provider} dla symbolu ${stock.id}.`,
+            stock.market === 'GPW' ? 'Darmowe plany API (zwłaszcza Finnhub i Twelve Data) zazwyczaj nie udostępniają notowań GPW.' : 'Sprawdź poprawność symbolu lub limit zapytań w swoim kluczu API.'
+          ];
         }
       }
+
+      saveStocks();
+      renderStocks();
+      renderDetail();
+    }
+
+    function openAddModal() {
+      document.getElementById('new-symbol').value = '';
+      document.getElementById('new-name').value = '';
+      document.getElementById('add-modal').classList.remove('hidden');
+      document.getElementById('add-modal').classList.add('flex');
+    }
+
+    function closeAddModal() {
+      document.getElementById('add-modal').classList.add('hidden');
+      document.getElementById('add-modal').classList.remove('flex');
+    }
+
+    async function addNewStock() {
+      const sym = document.getElementById('new-symbol').value.trim().toUpperCase();
+      const name = document.getElementById('new-name').value.trim() || sym;
+      const market = document.getElementById('new-market').value;
+      const currency = document.getElementById('new-currency').value;
+      if (!sym) return;
+
+      if (stocks.some(x => x.id === sym)) {
+        alert('Ta spółka jest już na liście.');
+        return;
+      }
+
+      const newObj = {
+        id: sym,
+        symbolTwelve: market === 'GPW' && !sym.includes(':') ? `${sym}:WSE` : sym,
+        symbolFinn: market === 'GPW' && !sym.includes('.') ? `${sym}.WA` : sym,
+        name,
+        market,
+        currency,
+        price: 0,
+        change: 0,
+        history: [],
+        labels: [],
+        news: ['Pobieranie danych...']
+      };
+      stocks.unshift(newObj);
+      selectedStock = newObj;
+      saveStocks();
+      closeAddModal();
+      renderStocks();
+      renderDetail();
+      await refreshAllPrices(true);
+    }
+
+    function deleteSelectedStock() {
+      if (!selectedStock) return;
+      if (stocks.length <= 1) {
+        alert('Zostaw przynajmniej jedną spółkę na liście.');
+        return;
+      }
+      if (!confirm(`Usunąć ${selectedStock.name} (${selectedStock.id}) z listy?`)) return;
+      stocks = stocks.filter(x => x.id !== selectedStock.id);
+      selectedStock = stocks[0];
+      saveStocks();
       renderStocks();
       renderDetail();
     }
@@ -392,8 +593,7 @@
       }
       box.className = 'text-xs p-2.5 rounded-lg bg-gray-800 text-gray-300';
       box.textContent = 'Sprawdzam połączenie na spółce Apple (AAPL)...';
-      const testStock = stocks.find(x => x.id === 'AAPL');
-      const res = await fetchQuote(testStock, provider, apiKey);
+      const res = await fetchQuote({ id: 'AAPL', symbolTwelve: 'AAPL', symbolFinn: 'AAPL', market: 'US' }, provider, apiKey);
       if (res) {
         box.className = 'text-xs p-2.5 rounded-lg bg-emerald-500/20 text-emerald-300';
         box.textContent = `Połączenie udane! Aktualny kurs AAPL: ${res.price.toFixed(2)} USD.`;
@@ -412,14 +612,14 @@
       localStorage.setItem('ap_threshold', threshold);
       updateStatusUI();
       closeApiModal();
-      refreshAllPrices();
+      refreshAllPrices(true);
     }
 
     updateStatusUI();
     renderStocks();
     renderDetail();
-    refreshAllPrices();
-    setInterval(refreshAllPrices, 60000);
+    refreshAllPrices(false);
+    setInterval(() => refreshAllPrices(false), 60000);
   </script>
 </body>
 </html>
